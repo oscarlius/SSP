@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__MiniMax__web_search",
+      "WebFetch(domain:open.feishu.cn)",
+      "WebFetch(domain:iconpark.oceanengine.com)"
+    ]
+  }
+}
