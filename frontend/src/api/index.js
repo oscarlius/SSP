@@ -5,19 +5,52 @@ const api = axios.create({
   timeout: 10000
 })
 
+// 请求拦截器：注入 JWT Token
+api.interceptors.request.use(
+  config => {
+    const token = localStorage.getItem('ssp_token')
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`
+    }
+    return config
+  },
+  error => Promise.reject(error)
+)
+
 // 响应拦截器
 api.interceptors.response.use(
   response => {
     return response.data
   },
   error => {
+    // 401 说明 Token 过期或无效
+    if (error.response && error.response.status === 401) {
+      localStorage.removeItem('ssp_token')
+      localStorage.removeItem('ssp_user')
+      if (window.location.pathname !== '/login') {
+        window.location.href = '/login'
+      }
+    }
     console.error('API Error:', error)
     return Promise.reject(error)
   }
 )
 
 export default {
-  // 软件相关
+  // ── 认证相关 ──────────────────────────────────
+  getFeishuLoginUrl() {
+    return api.get('/auth/feishu/login')
+  },
+  getCurrentUser() {
+    return api.get('/auth/me')
+  },
+  logout() {
+    localStorage.removeItem('ssp_token')
+    localStorage.removeItem('ssp_user')
+    return api.post('/auth/logout')
+  },
+
+  // ── 软件相关 ──────────────────────────────────
   getSoftwareList() {
     return api.get('/software/list')
   },
@@ -28,7 +61,7 @@ export default {
     return api.get(`/software/${id}/accounts`)
   },
 
-  // 申请相关
+  // ── 申请相关 ──────────────────────────────────
   applySoftware(data) {
     return api.post('/application/apply', data)
   },
@@ -42,7 +75,7 @@ export default {
     return api.post('/application/cancel', data)
   },
 
-  // 口令相关
+  // ── 口令相关 ──────────────────────────────────
   getCurrentOtp(params) {
     return api.get('/otp/current', { params })
   },
@@ -56,7 +89,7 @@ export default {
     return api.post('/otp/manual', data)
   },
 
-  // 统计排行
+  // ── 统计排行 ──────────────────────────────────
   getMyStats(params) {
     return api.get('/stats/my', { params })
   },
@@ -73,7 +106,7 @@ export default {
     return api.get('/stats/daily', { params })
   },
 
-  // 管理后台
+  // ── 管理后台 ──────────────────────────────────
   getSoftwareListAdmin() {
     return api.get('/admin/software')
   },

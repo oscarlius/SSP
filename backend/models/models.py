@@ -18,6 +18,9 @@ class User(db.Model):
     phone = db.Column(db.String(20), default='')
     email = db.Column(db.String(100), default='')
     role = db.Column(db.SmallInteger, default=0)  # 0-普通用户 1-管理员
+    # 飞书身份标识
+    feishu_open_id = db.Column(db.String(100), unique=True, nullable=True)
+    feishu_union_id = db.Column(db.String(100), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     last_login_at = db.Column(db.DateTime, default=datetime.utcnow)
 
@@ -33,7 +36,9 @@ class User(db.Model):
             'phone': self.phone,
             'email': self.email,
             'role': self.role,
-            'created_at': self.created_at.isoformat() if self.created_at else None
+            'feishu_open_id': self.feishu_open_id,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'last_login_at': self.last_login_at.isoformat() if self.last_login_at else None
         }
 
 

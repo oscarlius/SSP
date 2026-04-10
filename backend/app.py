@@ -4,9 +4,11 @@
 import os
 from flask import Flask
 from flask_cors import CORS
+from flask_jwt_extended import JWTManager
 from config import config
 from models import db
 from routes import software_bp, application_bp, otp_bp, stats_bp, admin_bp
+from routes.auth import auth_bp
 
 
 def create_app(config_name='default'):
@@ -17,8 +19,10 @@ def create_app(config_name='default'):
     # 初始化扩展
     db.init_app(app)
     CORS(app)
+    JWTManager(app)
 
     # 注册蓝图
+    app.register_blueprint(auth_bp)       # 飞书认证（优先注册，无需鉴权）
     app.register_blueprint(software_bp)
     app.register_blueprint(application_bp)
     app.register_blueprint(otp_bp)
@@ -27,10 +31,31 @@ def create_app(config_name='default'):
 
     # 创建数据库表
     with app.app_context():
-        db.create_all()
-        init_demo_data()
+        try:
+            db.create_all()
+            _migrate_user_table()  # 安全地添加新字段（已有数据不影响）
+            init_demo_data()
+        except Exception as e:
+            print(f"Database initialization info: {e}")
 
     return app
+
+
+def _migrate_user_table():
+    """SQLite 无法直接 ALTER COLUMN，用 ADD COLUMN 平滑添加新字段"""
+    from sqlalchemy import text
+    migrations = [
+        "ALTER TABLE user ADD COLUMN feishu_open_id VARCHAR(100)",
+        "ALTER TABLE user ADD COLUMN feishu_union_id VARCHAR(100)",
+    ]
+    for sql in migrations:
+        try:
+            db.session.execute(text(sql))
+            db.session.commit()
+        except Exception:
+            # 字段已存在则跳过
+            db.session.rollback()
+
 
 
 def init_demo_data():

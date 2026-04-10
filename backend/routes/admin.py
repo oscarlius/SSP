@@ -2,15 +2,28 @@
 管理后台API
 """
 from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required, get_jwt
 from models import db, User, Software, Account, Application
 from datetime import datetime
+from functools import wraps
 
 admin_bp = Blueprint('admin', __name__, url_prefix='/api/admin')
+
+def admin_required(f):
+    @wraps(f)
+    @jwt_required()
+    def decorated_function(*args, **kwargs):
+        claims = get_jwt()
+        if claims.get('role') != 1:
+            return jsonify({'code': 403, 'message': '需要管理员权限'}), 403
+        return f(*args, **kwargs)
+    return decorated_function
 
 
 # ==================== 软件管理 ====================
 
 @admin_bp.route('/software', methods=['GET'])
+@admin_required
 def list_software():
     """获取软件列表"""
     softwares = Software.query.order_by(Software.sort_order.desc()).all()
@@ -19,6 +32,7 @@ def list_software():
 
 
 @admin_bp.route('/software', methods=['POST'])
+@admin_required
 def create_software():
     """创建软件"""
     data = request.get_json()
@@ -38,6 +52,7 @@ def create_software():
 
 
 @admin_bp.route('/software/<int:software_id>', methods=['PUT'])
+@admin_required
 def update_software(software_id):
     """更新软件"""
     software = Software.query.get(software_id)
@@ -55,6 +70,7 @@ def update_software(software_id):
 
 
 @admin_bp.route('/software/<int:software_id>', methods=['DELETE'])
+@admin_required
 def delete_software(software_id):
     """删除软件"""
     software = Software.query.get(software_id)
@@ -69,6 +85,7 @@ def delete_software(software_id):
 # ==================== 账号管理 ====================
 
 @admin_bp.route('/account', methods=['GET'])
+@admin_required
 def list_accounts():
     """获取账号列表"""
     software_id = request.args.get('software_id')
@@ -82,6 +99,7 @@ def list_accounts():
 
 
 @admin_bp.route('/account', methods=['POST'])
+@admin_required
 def create_account():
     """创建账号"""
     data = request.get_json()
@@ -98,6 +116,7 @@ def create_account():
 
 
 @admin_bp.route('/account/<int:account_id>', methods=['PUT'])
+@admin_required
 def update_account(account_id):
     """更新账号"""
     account = Account.query.get(account_id)
@@ -114,6 +133,7 @@ def update_account(account_id):
 
 
 @admin_bp.route('/account/<int:account_id>', methods=['DELETE'])
+@admin_required
 def delete_account(account_id):
     """删除账号"""
     account = Account.query.get(account_id)
@@ -126,6 +146,7 @@ def delete_account(account_id):
 
 
 @admin_bp.route('/account/<int:account_id>/release', methods=['POST'])
+@admin_required
 def force_release_account(account_id):
     """强制释放账号"""
     account = Account.query.get(account_id)
@@ -157,6 +178,7 @@ def force_release_account(account_id):
 # ==================== 用户管理 ====================
 
 @admin_bp.route('/user', methods=['GET'])
+@admin_required
 def list_users():
     """获取用户列表"""
     users = User.query.order_by(User.created_at.desc()).all()
@@ -165,6 +187,7 @@ def list_users():
 
 
 @admin_bp.route('/user', methods=['POST'])
+@admin_required
 def create_user():
     """创建用户"""
     data = request.get_json()
@@ -181,6 +204,7 @@ def create_user():
 
 
 @admin_bp.route('/user/<int:user_id>', methods=['PUT'])
+@admin_required
 def update_user(user_id):
     """更新用户"""
     user = User.query.get(user_id)
@@ -197,6 +221,7 @@ def update_user(user_id):
 
 
 @admin_bp.route('/user/<int:user_id>', methods=['DELETE'])
+@admin_required
 def delete_user(user_id):
     """删除用户"""
     user = User.query.get(user_id)
@@ -211,6 +236,7 @@ def delete_user(user_id):
 # ==================== 申请管理 ====================
 
 @admin_bp.route('/application', methods=['GET'])
+@admin_required
 def list_applications():
     """获取申请列表"""
     status = request.args.get('status')

@@ -1,112 +1,161 @@
 <template>
   <div class="admin-page">
-    <div class="page-title">⚙️ 管理后台</div>
-
     <!-- 功能标签 -->
     <a-tabs v-model:active-key="activeTab" type="rounded">
       <!-- 软件管理 -->
       <a-tab-pane key="software" title="软件管理">
-        <div class="tab-header">
-          <a-button type="primary" @click="showSoftwareModal()">
-            <icon-plus theme="outline" size="16" />
+        <div class="tab-toolbar">
+          <div></div>
+          <a-button type="primary" size="small" @click="showSoftwareModal()">
+            <template #icon><Plus theme="outline" size="14" /></template>
             添加软件
           </a-button>
         </div>
-        <div class="data-list">
-          <div v-for="item in softwareList" :key="item.id" class="data-item card">
-            <div class="item-main">
-              <span class="item-icon">{{ item.icon }}</span>
-              <div class="item-info">
-                <div class="item-name">{{ item.name }}</div>
-                <div class="item-desc">{{ item.description }}</div>
-              </div>
-            </div>
-            <div class="item-actions">
-              <a-tag :color="item.status === 1 ? 'green' : 'gray'">
-                {{ item.status === 1 ? '启用' : '禁用' }}
-              </a-tag>
-              <a-button type="text" size="small" @click="showSoftwareModal(item)">编辑</a-button>
-              <a-popconfirm content="确定删除?" @ok="deleteSoftware(item.id)">
-                <a-button type="text" size="small" status="danger">删除</a-button>
-              </a-popconfirm>
-            </div>
-          </div>
+
+        <div class="lark-card" style="padding: 0; overflow: hidden;">
+          <table class="lark-table">
+            <thead>
+              <tr>
+                <th>软件</th>
+                <th>描述</th>
+                <th>单次时长</th>
+                <th>状态</th>
+                <th style="width: 140px;">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in softwareList" :key="item.id">
+                <td>
+                  <div class="software-cell">
+                    <span class="software-cell__icon">{{ item.icon }}</span>
+                    <span class="software-cell__name">{{ item.name }}</span>
+                  </div>
+                </td>
+                <td class="cell-muted cell-ellipsis">{{ item.description }}</td>
+                <td>{{ item.max_use_minutes }}分钟</td>
+                <td>
+                  <span :class="['lark-badge', item.status === 1 ? 'lark-badge--success' : 'lark-badge--default']">
+                    {{ item.status === 1 ? '启用' : '禁用' }}
+                  </span>
+                </td>
+                <td>
+                  <a-button type="text" size="mini" @click="showSoftwareModal(item)">编辑</a-button>
+                  <a-popconfirm content="确定删除?" @ok="deleteSoftware(item.id)">
+                    <a-button type="text" size="mini" status="danger">删除</a-button>
+                  </a-popconfirm>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </a-tab-pane>
 
       <!-- 账号管理 -->
       <a-tab-pane key="accounts" title="账号管理">
-        <div class="tab-header">
-          <a-select v-model="accountFilter" placeholder="选择软件" style="width: 200px" allow-clear>
+        <div class="tab-toolbar">
+          <a-select v-model="accountFilter" placeholder="筛选软件" style="width: 200px" allow-clear size="small">
             <a-option v-for="sw in softwareList" :key="sw.id" :value="sw.id">
               {{ sw.name }}
             </a-option>
           </a-select>
-          <a-button type="primary" @click="showAccountModal()">
-            <icon-plus theme="outline" size="16" />
+          <a-button type="primary" size="small" @click="showAccountModal()">
+            <template #icon><Plus theme="outline" size="14" /></template>
             添加账号
           </a-button>
         </div>
-        <div class="data-list">
-          <div v-for="item in filteredAccounts" :key="item.id" class="data-item card">
-            <div class="item-main">
-              <icon-phone theme="outline" size="20" />
-              <div class="item-info">
-                <div class="item-name">{{ item.phone }}</div>
-                <div class="item-desc">{{ item.nickname }} | {{ item.status_text }}</div>
-              </div>
-            </div>
-            <div class="item-actions">
-              <a-tag :color="getAccountStatusColor(item.status)">
-                {{ item.status_text }}
-              </a-tag>
-              <a-button
-                v-if="item.status === 1"
-                type="text"
-                size="small"
-                status="warning"
-                @click="forceReleaseAccount(item.id)"
-              >
-                强制释放
-              </a-button>
-              <a-button type="text" size="small" @click="showAccountModal(item)">编辑</a-button>
-              <a-popconfirm content="确定删除?" @ok="deleteAccount(item.id)">
-                <a-button type="text" size="small" status="danger">删除</a-button>
-              </a-popconfirm>
-            </div>
-          </div>
+
+        <div class="lark-card" style="padding: 0; overflow: hidden;">
+          <table class="lark-table">
+            <thead>
+              <tr>
+                <th>手机号</th>
+                <th>别名</th>
+                <th>状态</th>
+                <th style="width: 180px;">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in filteredAccounts" :key="item.id">
+                <td>
+                  <div class="phone-cell">
+                    <Phone theme="outline" size="14" fill="#646A73" />
+                    <span>{{ item.phone }}</span>
+                  </div>
+                </td>
+                <td>{{ item.nickname }}</td>
+                <td>
+                  <span :class="['lark-badge', getAccountBadge(item.status)]">
+                    {{ item.status_text }}
+                  </span>
+                </td>
+                <td>
+                  <a-button
+                    v-if="item.status === 1"
+                    type="text"
+                    size="mini"
+                    status="warning"
+                    @click="forceReleaseAccount(item.id)"
+                  >
+                    强制释放
+                  </a-button>
+                  <a-button type="text" size="mini" @click="showAccountModal(item)">编辑</a-button>
+                  <a-popconfirm content="确定删除?" @ok="deleteAccount(item.id)">
+                    <a-button type="text" size="mini" status="danger">删除</a-button>
+                  </a-popconfirm>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </a-tab-pane>
 
       <!-- 用户管理 -->
       <a-tab-pane key="users" title="用户管理">
-        <div class="tab-header">
-          <a-button type="primary" @click="showUserModal()">
-            <icon-plus theme="outline" size="16" />
+        <div class="tab-toolbar">
+          <div></div>
+          <a-button type="primary" size="small" @click="showUserModal()">
+            <template #icon><Plus theme="outline" size="14" /></template>
             添加用户
           </a-button>
         </div>
-        <div class="data-list">
-          <div v-for="item in userList" :key="item.id" class="data-item card">
-            <div class="item-main">
-              <a-avatar :style="{ backgroundColor: '#3370ff' }">
-                {{ item.name?.charAt(0) }}
-              </a-avatar>
-              <div class="item-info">
-                <div class="item-name">{{ item.name }}</div>
-                <div class="item-desc">{{ item.department }} | {{ item.phone }}</div>
-              </div>
-            </div>
-            <div class="item-actions">
-              <a-tag :color="item.role === 1 ? 'blue' : 'gray'">
-                {{ item.role === 1 ? '管理员' : '普通用户' }}
-              </a-tag>
-              <a-button type="text" size="small" @click="showUserModal(item)">编辑</a-button>
-              <a-popconfirm content="确定删除?" @ok="deleteUser(item.id)">
-                <a-button type="text" size="small" status="danger">删除</a-button>
-              </a-popconfirm>
-            </div>
-          </div>
+
+        <div class="lark-card" style="padding: 0; overflow: hidden;">
+          <table class="lark-table">
+            <thead>
+              <tr>
+                <th>用户</th>
+                <th>部门</th>
+                <th>手机号</th>
+                <th>角色</th>
+                <th style="width: 140px;">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in userList" :key="item.id">
+                <td>
+                  <div class="user-cell">
+                    <a-avatar :size="28" :style="{ backgroundColor: '#3370FF', fontSize: '12px' }">
+                      {{ item.name?.charAt(0) }}
+                    </a-avatar>
+                    <span>{{ item.name }}</span>
+                  </div>
+                </td>
+                <td class="cell-muted">{{ item.department }}</td>
+                <td class="cell-muted">{{ item.phone }}</td>
+                <td>
+                  <span :class="['lark-badge', item.role === 1 ? 'lark-badge--primary' : 'lark-badge--default']">
+                    {{ item.role === 1 ? '管理员' : '普通用户' }}
+                  </span>
+                </td>
+                <td>
+                  <a-button type="text" size="mini" @click="showUserModal(item)">编辑</a-button>
+                  <a-popconfirm content="确定删除?" @ok="deleteUser(item.id)">
+                    <a-button type="text" size="mini" status="danger">删除</a-button>
+                  </a-popconfirm>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </a-tab-pane>
     </a-tabs>
@@ -192,7 +241,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { Message } from '@arco-design/web-vue'
-import { IconPlus, IconPhone } from '@icon-park/vue-next'
+import { Plus, Phone } from '@icon-park/vue-next'
 import api from '@/api'
 
 const activeTab = ref('software')
@@ -238,9 +287,9 @@ const filteredAccounts = computed(() => {
   return accountList.value.filter(a => a.software_id === accountFilter.value)
 })
 
-const getAccountStatusColor = (status) => {
-  const colors = ['green', 'orange', 'gray']
-  return colors[status] || 'gray'
+const getAccountBadge = (status) => {
+  const map = ['lark-badge--success', 'lark-badge--warning', 'lark-badge--default']
+  return map[status] || 'lark-badge--default'
 }
 
 // 获取数据
@@ -446,56 +495,82 @@ onMounted(() => {
 
 <style scoped>
 .admin-page {
-  padding-bottom: 20px;
+  padding-bottom: 24px;
 }
 
-.tab-header {
+.tab-toolbar {
   display: flex;
   justify-content: space-between;
+  align-items: center;
   margin-bottom: 16px;
 }
 
-.data-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* 飞书风格表格 */
+.lark-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
 }
 
-.data-item {
+.lark-table th {
+  background: #F5F6F7;
+  color: #8F959E;
+  font-weight: 500;
+  padding: 10px 16px;
+  text-align: left;
+  border-bottom: 1px solid #DEE0E3;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.lark-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid #F0F1F2;
+  color: #1F2329;
+}
+
+.lark-table tr:last-child td {
+  border-bottom: none;
+}
+
+.lark-table tr:hover td {
+  background: #F5F6F7;
+}
+
+.software-cell {
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 10px;
 }
 
-.item-main {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.software-cell__icon {
+  font-size: 20px;
 }
 
-.item-icon {
-  font-size: 24px;
-}
-
-.item-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.item-name {
-  font-size: 14px;
+.software-cell__name {
   font-weight: 500;
 }
 
-.item-desc {
-  font-size: 12px;
-  color: #86909c;
+.phone-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
-.item-actions {
+.user-cell {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.cell-muted {
+  color: #8F959E;
+}
+
+.cell-ellipsis {
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 </style>

@@ -2,6 +2,7 @@
 统计和排行榜API
 """
 from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from models import db, User, Software, Application, UserStatistics, SoftwareStatistics
 from datetime import datetime
 from sqlalchemy import func
@@ -10,9 +11,10 @@ stats_bp = Blueprint('stats', __name__, url_prefix='/api/stats')
 
 
 @stats_bp.route('/my', methods=['GET'])
+@jwt_required()
 def get_my_stats():
     """获取我的统计数据"""
-    user_id = request.args.get('user_id', 1)
+    user_id = int(get_jwt_identity())
     month = datetime.utcnow().strftime('%Y-%m')
 
     # 获取本月统计
@@ -59,6 +61,7 @@ def get_my_stats():
 
 
 @stats_bp.route('/overview', methods=['GET'])
+@jwt_required()
 def get_overview():
     """获取总览统计"""
     month = datetime.utcnow().strftime('%Y-%m')
@@ -94,6 +97,7 @@ def get_overview():
 
 
 @stats_bp.route('/ranking/users', methods=['GET'])
+@jwt_required()
 def get_user_ranking():
     """获取用户排行榜"""
     period_type = int(request.args.get('period_type', 3))  # 默认月榜
@@ -124,6 +128,7 @@ def get_user_ranking():
 
 
 @stats_bp.route('/ranking/software', methods=['GET'])
+@jwt_required()
 def get_software_ranking():
     """获取软件热度榜"""
     period_type = int(request.args.get('period_type', 3))

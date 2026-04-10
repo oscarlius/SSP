@@ -2,6 +2,7 @@
 软件相关API
 """
 from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required
 from models import db, Software, Account, Application
 from datetime import datetime
 
@@ -9,6 +10,7 @@ software_bp = Blueprint('software', __name__, url_prefix='/api/software')
 
 
 @software_bp.route('/list', methods=['GET'])
+@jwt_required()
 def get_list():
     """获取软件列表"""
     softwares = Software.query.filter_by(status=1).order_by(Software.sort_order.desc()).all()
@@ -32,6 +34,7 @@ def get_list():
 
 
 @software_bp.route('/<int:software_id>', methods=['GET'])
+@jwt_required()
 def get_detail(software_id):
     """获取软件详情"""
     software = Software.query.get(software_id)
@@ -64,6 +67,7 @@ def get_detail(software_id):
 
 
 @software_bp.route('/<int:software_id>/accounts', methods=['GET'])
+@jwt_required()
 def get_accounts(software_id):
     """获取软件的账号状态"""
     accounts = Account.query.filter_by(software_id=software_id).all()

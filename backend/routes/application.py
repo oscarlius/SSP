@@ -2,6 +2,7 @@
 申请相关API
 """
 from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from models import db, User, Software, Account, Application, OtpCode, UserStatistics
 from datetime import datetime, timedelta
 from sqlalchemy import func
@@ -9,14 +10,6 @@ from sqlalchemy import func
 application_bp = Blueprint('application', __name__, url_prefix='/api/application')
 
 
-def get_or_create_user(user_id=1):
-    """获取或创建默认用户（第一阶段模拟登录）"""
-    user = User.query.get(user_id)
-    if not user:
-        user = User(id=user_id, name='测试用户', department='测试部门')
-        db.session.add(user)
-        db.session.commit()
-    return user
 
 
 def update_user_statistics(user_id, software_id, duration):
@@ -36,7 +29,9 @@ def update_user_statistics(user_id, software_id, duration):
             user_id=user_id,
             software_id=software_id,
             period_type=3,
-            period_value=month
+            period_value=month,
+            use_count=0,
+            total_time=0
         )
         db.session.add(stat)
 
@@ -57,7 +52,9 @@ def update_user_statistics(user_id, software_id, duration):
             user_id=user_id,
             software_id=None,
             period_type=0,
-            period_value=''
+            period_value='',
+            use_count=0,
+            total_time=0
         )
         db.session.add(total_stat)
 
@@ -65,23 +62,64 @@ def update_user_statistics(user_id, software_id, duration):
     total_stat.total_time += duration
     total_stat.updated_at = datetime.utcnow()
 
+    # 更新软件统计
+    sw_stat = SoftwareStatistics.query.filter_by(
+        software_id=software_id,
+        period_type=3,
+        period_value=month
+    ).first()
+
+    if not sw_stat:
+        sw_stat = SoftwareStatistics(
+            software_id=software_id,
+            period_type=3,
+            period_value=month,
+            use_count=0,
+            total_time=0,
+            unique_users=0
+        )
+        db.session.add(sw_stat)
+
+    sw_stat.use_count += 1
+    sw_stat.total_time += duration
+    
+    # 检查是否是该月该软件的新用户
+    is_new_user = not db.session.query(Application).filter(
+        Application.user_id == user_id,
+        Application.software_id == software_id,
+        Application.status == 2,
+        Application.id != Application.query.filter_by(user_id=user_id, software_id=software_id, status=2).first().id if Application.query.filter_by(user_id=user_id, software_id=software_id, status=2).first() else False
+    ).first()
+    
+    # 更简单的方法：直接查询本月该用户是否已有完成的记录
+    existing_records = Application.query.filter(
+        Application.user_id == user_id,
+        Application.software_id == software_id,
+        Application.status == 2,
+        Application.end_time >= datetime.utcnow().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    ).count()
+    
+    if existing_records <= 1: # 刚才完成的这笔是第1笔
+        sw_stat.unique_users += 1
+        
+    sw_stat.updated_at = datetime.utcnow()
+
     db.session.commit()
 
 
 @application_bp.route('/apply', methods=['POST'])
+@jwt_required()
 def apply():
     """提交使用申请"""
     data = request.get_json()
     software_id = data.get('software_id')
     reason = data.get('reason', '')
-    user_id = data.get('user_id', 1)  # 第一阶段使用默认用户
+    user_id = int(get_jwt_identity())
 
     # 验证软件存在
     software = Software.query.get(software_id)
     if not software or software.status != 1:
         return jsonify({'code': 1, 'message': '软件不存在或已禁用'})
-
-    user = get_or_create_user(user_id)
 
     # 检查用户是否已有进行中的申请
     existing = Application.query.filter(
@@ -158,9 +196,10 @@ def apply():
 
 
 @application_bp.route('/my', methods=['GET'])
+@jwt_required()
 def get_my():
     """获取我的申请记录"""
-    user_id = request.args.get('user_id', 1)
+    user_id = int(get_jwt_identity())
     status = request.args.get('status')  # 可选筛选状态
 
     query = Application.query.filter_by(user_id=user_id)
@@ -196,9 +235,10 @@ def get_my():
 
 
 @application_bp.route('/current', methods=['GET'])
+@jwt_required()
 def get_current():
     """获取当前使用中的申请"""
-    user_id = request.args.get('user_id', 1)
+    user_id = int(get_jwt_identity())
 
     application = Application.query.filter_by(
         user_id=user_id,
@@ -232,11 +272,12 @@ def get_current():
 
 
 @application_bp.route('/cancel', methods=['POST'])
+@jwt_required()
 def cancel():
     """取消申请/释放账号"""
     data = request.get_json()
     application_id = data.get('application_id')
-    user_id = data.get('user_id', 1)
+    user_id = int(get_jwt_identity())
 
     application = Application.query.get(application_id)
     if not application:

@@ -1,135 +1,184 @@
 <template>
-  <div class="my-applications-page">
-    <div class="page-title">我的申请</div>
+  <div class="my-page">
+    <!-- ── 当前使用中 ── -->
+    <transition name="section-slide" appear>
+      <div v-if="currentApplication" class="current-section">
+        <h2 class="lark-section-title">
+          <Time theme="filled" size="18" fill="#FF7D00" />
+          当前使用
+        </h2>
 
-    <!-- 当前使用中 -->
-    <div v-if="currentApplication" class="current-section">
-      <div class="section-title">
-        <icon-time theme="filled" size="18" fill="#ff7d00" />
-        <span>当前使用</span>
-      </div>
-
-      <div class="current-card card">
-        <div class="software-info">
-          <span class="software-icon">{{ currentApplication.software?.icon || '📦' }}</span>
-          <div>
-            <div class="software-name">{{ currentApplication.software_name }}</div>
-            <div class="account-phone">账号：{{ currentApplication.account?.phone }}</div>
-          </div>
-        </div>
-
-        <div class="time-info">
-          <div class="remaining-time">
-            剩余时间：<span class="time-value">{{ formatTime(currentApplication.remaining_seconds) }}</span>
-          </div>
-        </div>
-
-        <!-- 验证码区域 -->
-        <div class="otp-section">
-          <div class="otp-title">最新验证码</div>
-          <div v-if="currentApplication.latest_otp" class="otp-display">
-            <div class="otp-code">{{ currentApplication.latest_otp.code }}</div>
-            <div class="otp-expire">
-              有效期至：{{ formatExpireTime(currentApplication.latest_otp.expire_at) }}
+        <div class="current-card lark-card">
+          <div class="current-card__header">
+            <div class="current-card__software">
+              <div class="current-emoji-wrap">
+                <span class="current-emoji">{{ currentApplication.software?.icon || '📦' }}</span>
+                <span class="current-pulse"></span>
+              </div>
+              <div>
+                <div class="current-card__name">{{ currentApplication.software_name }}</div>
+                <div class="current-card__account">
+                  <Phone theme="outline" size="13" fill="#8F959E" />
+                  <span>{{ currentApplication.account?.phone }}</span>
+                </div>
+              </div>
             </div>
-            <a-button type="text" size="small" @click="copyOtp(currentApplication.latest_otp.code)">
-              <icon-copy theme="outline" size="16" />
-              复制
-            </a-button>
+            <span class="lark-badge lark-badge--warning">
+              <span class="lark-dot lark-dot--warning" style="animation: blink 1.5s step-start infinite;"></span>
+              使用中
+            </span>
           </div>
-          <div v-else class="otp-empty">
-            <a-spin v-if="otpLoading" />
-            <span v-else>暂无验证码，请先在软件端发送验证码</span>
+
+          <!-- 时间进度条 -->
+          <div class="time-bar">
+            <div class="time-bar__left">
+              <Timer theme="outline" size="14" fill="#FF7D00" />
+              <span class="time-bar__label">剩余时间</span>
+            </div>
+            <transition name="time-flip" mode="out-in">
+              <span :key="currentApplication.remaining_seconds" class="time-bar__value">
+                {{ formatTime(currentApplication.remaining_seconds) }}
+              </span>
+            </transition>
           </div>
-        </div>
 
-        <!-- 使用说明 -->
-        <div class="usage-guide">
-          <div class="guide-title">使用说明：</div>
-          <ol class="guide-list">
-            <li>在软件登录页面输入手机号：{{ currentApplication.account?.full_phone }}</li>
-            <li>点击获取验证码</li>
-            <li>等待上方显示最新验证码</li>
-            <li>输入验证码完成登录</li>
-          </ol>
-        </div>
+          <!-- OTP 验证码区域 -->
+          <div class="otp-wrapper">
+            <div class="otp-header">
+              <span class="otp-label">最新验证码</span>
+              <transition name="fade-tag">
+                <span v-if="currentApplication.latest_otp" class="otp-expire-tag lark-badge lark-badge--primary">
+                  有效至 {{ formatExpireTime(currentApplication.latest_otp?.expire_at) }}
+                </span>
+              </transition>
+            </div>
 
-        <div class="action-buttons">
+            <!-- 无 OTP 骨架 -->
+            <div v-if="!currentApplication.latest_otp" class="otp-placeholder">
+              <template v-if="otpLoading">
+                <div v-for="i in 6" :key="i" class="otp-digit skeleton" style="height:56px"></div>
+              </template>
+              <div v-else class="otp-empty-msg">等待短信验证码...</div>
+            </div>
+
+            <!-- OTP 数字展示 -->
+            <div v-else class="otp-code">
+              <transition-group name="otp-digit-flip" tag="div" class="otp-digits-wrap">
+                <div
+                  v-for="(c, i) in otpDigits"
+                  :key="`${otpKey}-${i}`"
+                  class="otp-digit"
+                  :style="{ animationDelay: `${i * 0.05}s` }"
+                >
+                  {{ c }}
+                </div>
+              </transition-group>
+              <a-button
+                type="outline"
+                size="small"
+                class="otp-copy-btn"
+                @click="copyOtp(currentApplication.latest_otp.code)"
+              >
+                <template #icon><Copy theme="outline" size="14" /></template>
+                复制
+              </a-button>
+            </div>
+          </div>
+
+          <!-- 使用说明 -->
+          <div class="guide-steps">
+            <div class="guide-steps__label">使用步骤</div>
+            <div class="guide-steps__row">
+              <div v-for="(step, i) in guideSteps" :key="i" class="guide-step">
+                <div class="guide-step__num">{{ i + 1 }}</div>
+                <div class="guide-step__text">{{ step }}</div>
+              </div>
+            </div>
+          </div>
+
           <a-button type="primary" status="danger" long @click="releaseAccount">
             使用完毕，释放账号
           </a-button>
         </div>
       </div>
-    </div>
+    </transition>
 
-    <!-- 排队中 -->
-    <div v-if="queueApplications.length > 0" class="queue-section">
-      <div class="section-title">
-        <icon-wait theme="filled" size="18" fill="#86909c" />
-        <span>排队中</span>
+    <!-- ── 排队中 ── -->
+    <transition name="section-slide" appear>
+      <div v-if="queueApplications.length > 0" class="queue-section">
+        <h2 class="lark-section-title">
+          <Peoples theme="outline" size="18" fill="#8F959E" />
+          排队等待
+        </h2>
+
+        <transition-group name="queue-item" tag="div" class="queue-list">
+          <div v-for="app in queueApplications" :key="app.id" class="queue-card lark-card">
+            <div class="queue-indicator">
+              <div class="queue-indicator__num">{{ app.queue_position }}</div>
+              <div class="queue-indicator__label">位</div>
+            </div>
+            <div class="queue-info">
+              <div class="queue-name">{{ app.software_name }}</div>
+              <div class="queue-estimate">预计等待约 {{ app.queue_position * 30 }} 分钟</div>
+            </div>
+            <a-button type="text" status="danger" size="small" @click="cancelQueue(app.id)">
+              取消
+            </a-button>
+          </div>
+        </transition-group>
       </div>
+    </transition>
 
-      <div
-        v-for="app in queueApplications"
-        :key="app.id"
-        class="queue-card card"
-      >
-        <div class="queue-info">
-          <span class="software-name">{{ app.software_name }}</span>
-          <span class="queue-position">第 {{ app.queue_position }} 位</span>
-        </div>
-        <div class="queue-estimate">
-          预计等待：约 {{ app.queue_position * 30 }} 分钟
-        </div>
-        <a-button type="text" status="danger" size="small" @click="cancelQueue(app.id)">
-          取消排队
-        </a-button>
-      </div>
-    </div>
-
-    <!-- 历史记录 -->
+    <!-- ── 历史记录 ── -->
     <div class="history-section">
-      <div class="section-title">
-        <icon-history theme="outline" size="18" />
-        <span>历史记录</span>
-      </div>
+      <h2 class="lark-section-title">
+        <History theme="outline" size="18" fill="#646A73" />
+        历史记录
+      </h2>
 
-      <div v-if="historyLoading" class="loading">
-        <a-spin />
-      </div>
+      <div v-if="historyLoading" class="lark-empty"><a-spin /></div>
 
-      <div v-else-if="historyApplications.length === 0" class="empty">
+      <div v-else-if="historyApplications.length === 0" class="lark-empty">
         <a-empty description="暂无历史记录" />
       </div>
 
-      <div v-else class="history-list">
-        <div
-          v-for="app in historyApplications"
-          :key="app.id"
-          class="history-item"
-        >
-          <div class="history-left">
-            <span class="history-time">{{ formatDate(app.created_at) }}</span>
-            <span class="history-software">{{ app.software_name }}</span>
-          </div>
-          <div class="history-right">
-            <span :class="['history-status', `status-${app.status}`]">
-              {{ app.status_text }}
-            </span>
-            <span v-if="app.duration > 0" class="history-duration">
-              {{ app.duration }}分钟
-            </span>
-          </div>
-        </div>
+      <div v-else class="history-table lark-card" style="padding:0;overflow:hidden">
+        <table class="lark-table">
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>软件</th>
+              <th>状态</th>
+              <th>时长</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="(app, i) in historyApplications"
+              :key="app.id"
+              class="history-row stagger-item"
+              :style="{ animationDelay: `${i * 0.04}s` }"
+            >
+              <td class="cell-muted">{{ formatDate(app.created_at) }}</td>
+              <td>{{ app.software_name }}</td>
+              <td>
+                <span :class="['lark-badge', app.status === 2 ? 'lark-badge--success' : 'lark-badge--default']">
+                  {{ app.status_text }}
+                </span>
+              </td>
+              <td class="cell-muted">{{ app.duration > 0 ? `${app.duration}分钟` : '-' }}</td>
+            </tr>
+          </tbody>
+        </table>
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { Message } from '@arco-design/web-vue'
-import { IconTime, IconWait, IconHistory, IconCopy } from '@icon-park/vue-next'
+import { Time, Timer, History, Copy, Phone, Peoples, FileText } from '@icon-park/vue-next'
 import api from '@/api'
 import dayjs from 'dayjs'
 
@@ -138,80 +187,70 @@ const queueApplications = ref([])
 const historyApplications = ref([])
 const historyLoading = ref(false)
 const otpLoading = ref(false)
+const otpKey = ref(0)
 
 let refreshTimer = null
 
+const guideSteps = ['输入手机号', '点击获取验证码', '复制上方验证码', '输入验证码登录']
+
+const otpDigits = computed(() => {
+  const code = currentApplication.value?.latest_otp?.code || ''
+  return code.split('')
+})
+
 const fetchData = async () => {
   try {
-    // 获取当前使用中的申请
-    const currentRes = await api.getCurrentApplication({ user_id: 1 })
+    const currentRes = await api.getCurrentApplication()
     if (currentRes.code === 0 && currentRes.data) {
       currentApplication.value = currentRes.data
     } else {
       currentApplication.value = null
     }
 
-    // 获取所有申请
-    const allRes = await api.getMyApplications({ user_id: 1 })
+    const allRes = await api.getMyApplications()
     if (allRes.code === 0) {
       const apps = allRes.data || []
       queueApplications.value = apps.filter(a => a.status === 0)
       historyApplications.value = apps.filter(a => a.status === 2 || a.status === 3)
     }
   } catch (error) {
-    console.error('Failed to fetch data:', error)
+    console.error('Failed:', error)
   }
 }
 
 const fetchOtp = async () => {
   if (!currentApplication.value?.account_id) return
-
   otpLoading.value = true
   try {
-    const res = await api.getCurrentOtp({
-      account_id: currentApplication.value.account_id,
-      user_id: 1
-    })
+    const res = await api.getCurrentOtp({ account_id: currentApplication.value.account_id })
     if (res.code === 0 && res.data) {
+      const prev = currentApplication.value?.latest_otp?.code
       currentApplication.value.latest_otp = res.data
+      if (res.data.code !== prev) otpKey.value++
     }
-  } catch (error) {
-    console.error('Failed to fetch OTP:', error)
-  } finally {
-    otpLoading.value = false
-  }
+  } catch {}
+  finally { otpLoading.value = false }
 }
 
 const formatTime = (seconds) => {
-  if (!seconds || seconds <= 0) return '0分0秒'
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${mins}分${secs}秒`
+  if (!seconds || seconds <= 0) return '0:00'
+  const m = Math.floor(seconds / 60)
+  const s = seconds % 60
+  return `${m}:${String(s).padStart(2, '0')}`
 }
 
-const formatExpireTime = (time) => {
-  if (!time) return ''
-  return dayjs(time).format('HH:mm:ss')
-}
-
-const formatDate = (time) => {
-  if (!time) return ''
-  return dayjs(time).format('MM-DD HH:mm')
-}
+const formatExpireTime = (time) => dayjs(time).format('HH:mm:ss')
+const formatDate = (time) => dayjs(time).format('MM-DD HH:mm')
 
 const copyOtp = (code) => {
   navigator.clipboard.writeText(code)
-  Message.success('验证码已复制')
+  Message.success('验证码已复制到剪贴板')
 }
 
 const releaseAccount = async () => {
   if (!currentApplication.value) return
-
   try {
-    const res = await api.cancelApplication({
-      application_id: currentApplication.value.id,
-      user_id: 1
-    })
+    const res = await api.cancelApplication({ application_id: currentApplication.value.id, user_id: 1 })
     if (res.code === 0) {
       Message.success('账号已释放')
       currentApplication.value = null
@@ -219,251 +258,276 @@ const releaseAccount = async () => {
     } else {
       Message.warning(res.message)
     }
-  } catch (error) {
-    Message.error('操作失败')
-  }
+  } catch { Message.error('操作失败') }
 }
 
-const cancelQueue = async (applicationId) => {
+const cancelQueue = async (id) => {
   try {
-    const res = await api.cancelApplication({
-      application_id: applicationId,
-      user_id: 1
-    })
-    if (res.code === 0) {
-      Message.success('已取消排队')
-      fetchData()
-    } else {
-      Message.warning(res.message)
-    }
-  } catch (error) {
-    Message.error('操作失败')
-  }
+    const res = await api.cancelApplication({ application_id: id, user_id: 1 })
+    if (res.code === 0) { Message.success('已取消排队'); fetchData() }
+    else Message.warning(res.message)
+  } catch { Message.error('操作失败') }
 }
 
 onMounted(() => {
   fetchData()
-  // 每10秒刷新验证码
-  refreshTimer = setInterval(() => {
-    fetchOtp()
-    fetchData()
-  }, 10000)
+  refreshTimer = setInterval(() => { fetchOtp(); fetchData() }, 10000)
 })
 
-onUnmounted(() => {
-  if (refreshTimer) {
-    clearInterval(refreshTimer)
-  }
-})
+onUnmounted(() => clearInterval(refreshTimer))
 </script>
 
 <style scoped>
-.my-applications-page {
-  padding-bottom: 20px;
+.my-page { padding-bottom: 24px; }
+
+/* ── Section transitions ── */
+.section-slide-enter-active {
+  transition: opacity 0.4s ease, transform 0.4s ease;
+}
+.section-slide-enter-from {
+  opacity: 0;
+  transform: translateY(16px);
 }
 
-.section-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  font-weight: 500;
-  color: #1d2129;
-  margin-bottom: 12px;
+/* ── Sections ── */
+.current-section, .queue-section, .history-section {
+  margin-bottom: 24px;
 }
 
-/* 当前使用卡片 */
+/* ── Current card ── */
 .current-card {
-  border: 2px solid #ff7d00;
+  border-left: 3px solid #FF7D00;
 }
 
-.software-info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.current-card__header {
+  display: flex; justify-content: space-between; align-items: flex-start;
   margin-bottom: 16px;
 }
 
-.software-info .software-icon {
-  font-size: 32px;
+.current-card__software {
+  display: flex; gap: 14px; align-items: center;
 }
 
-.software-info .software-name {
-  font-size: 16px;
-  font-weight: 600;
+.current-emoji-wrap {
+  width: 52px; height: 52px;
+  background: #F5F6F7;
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 30px;
+  position: relative;
+  flex-shrink: 0;
 }
 
-.software-info .account-phone {
-  font-size: 13px;
-  color: #86909c;
+.current-pulse {
+  position: absolute;
+  inset: -3px;
+  border-radius: 17px;
+  border: 2px solid #FF7D00;
+  opacity: 0;
+  animation: pulse-ring 2s ease infinite;
 }
 
-.time-info {
-  background: #fff7e8;
-  border-radius: 8px;
-  padding: 12px;
+@keyframes pulse-ring {
+  0%   { transform: scale(1); opacity: 0.6; }
+  100% { transform: scale(1.15); opacity: 0; }
+}
+
+.current-card__name {
+  font-size: 16px; font-weight: 600; color: #1F2329;
+}
+
+.current-card__account {
+  font-size: 13px; color: #8F959E;
+  display: flex; align-items: center; gap: 4px; margin-top: 4px;
+}
+
+/* ── Time bar ── */
+.time-bar {
+  background: #FFF7E8; border-radius: 10px;
+  padding: 12px 16px;
+  display: flex; justify-content: space-between; align-items: center;
   margin-bottom: 16px;
 }
 
-.remaining-time {
-  text-align: center;
-  font-size: 14px;
+.time-bar__left {
+  display: flex; align-items: center; gap: 6px;
+  font-size: 13px; color: #646A73;
 }
 
-.time-value {
-  font-size: 20px;
-  font-weight: 600;
-  color: #ff7d00;
+.time-bar__value {
+  font-size: 24px; font-weight: 700; color: #FF7D00;
+  font-variant-numeric: tabular-nums;
 }
 
-/* 验证码区域 */
-.otp-section {
-  background: #f7f8fa;
+.time-flip-enter-active {
+  transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.time-flip-enter-from {
+  transform: translateY(-12px) scale(0.9);
+  opacity: 0;
+}
+
+/* ── OTP ── */
+.otp-wrapper {
+  background: #F7F8FA;
   border-radius: 12px;
-  padding: 16px;
+  padding: 18px 20px;
   margin-bottom: 16px;
-  text-align: center;
 }
 
-.otp-title {
-  font-size: 13px;
-  color: #86909c;
-  margin-bottom: 12px;
+.otp-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 14px;
 }
+
+.otp-label {
+  font-size: 12px; font-weight: 600;
+  color: #8F959E; letter-spacing: 1px; text-transform: uppercase;
+}
+
+.fade-tag-enter-active { transition: all 0.3s ease; }
+.fade-tag-enter-from   { opacity: 0; transform: translateX(8px); }
 
 .otp-code {
-  font-size: 36px;
-  font-weight: 600;
-  letter-spacing: 8px;
-  color: #3370ff;
-  margin-bottom: 8px;
+  display: flex; align-items: center; gap: 14px;
 }
 
-.otp-expire {
-  font-size: 12px;
-  color: #86909c;
-  margin-bottom: 8px;
+.otp-digits-wrap {
+  display: flex; gap: 8px;
 }
 
-.otp-empty {
-  color: #86909c;
-  font-size: 13px;
-  padding: 20px 0;
+/* OTP digit flip transition */
+.otp-digit-flip-enter-active {
+  transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition-delay: calc(var(--index, 0) * 50ms);
+}
+.otp-digit-flip-enter-from {
+  transform: rotateX(90deg) translateY(-10px);
+  opacity: 0;
 }
 
-/* 使用说明 */
-.usage-guide {
-  background: #f7f8fa;
-  border-radius: 8px;
-  padding: 12px;
-  margin-bottom: 16px;
+.otp-digit {
+  width: 42px; height: 56px;
+  background: #FFFFFF;
+  border: 1.5px solid #DEE0E3;
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 26px; font-weight: 800; color: #3370FF;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  animation: digit-drop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.guide-title {
-  font-size: 13px;
-  font-weight: 500;
-  margin-bottom: 8px;
+.otp-digit:hover {
+  border-color: #3370FF;
+  box-shadow: 0 2px 10px rgba(51, 112, 255, 0.2);
 }
 
-.guide-list {
-  font-size: 12px;
-  color: #86909c;
-  padding-left: 20px;
-  margin: 0;
+@keyframes digit-drop {
+  from { transform: translateY(-20px) scale(0.8); opacity: 0; }
+  to   { transform: translateY(0) scale(1); opacity: 1; }
 }
 
-.guide-list li {
-  margin-bottom: 4px;
+.otp-placeholder {
+  display: flex; gap: 8px; align-items: center;
+  min-height: 56px;
 }
 
-/* 排队卡片 */
+.otp-empty-msg {
+  font-size: 14px; color: #8F959E;
+  display: flex; align-items: center;
+}
+
+.otp-copy-btn {
+  border-radius: 8px !important;
+  transition: all 0.2s ease !important;
+}
+.otp-copy-btn:hover {
+  box-shadow: 0 2px 8px rgba(51, 112, 255, 0.25) !important;
+}
+
+/* ── Guide steps ── */
+.guide-steps {
+  margin-bottom: 14px;
+}
+
+.guide-steps__label {
+  font-size: 12px; font-weight: 500;
+  color: #8F959E; margin-bottom: 8px;
+}
+
+.guide-steps__row {
+  display: flex; gap: 6px;
+}
+
+.guide-step {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; text-align: center; gap: 6px;
+}
+
+.guide-step__num {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: #EEF3FF; color: #3370FF;
+  font-size: 11px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.guide-step__text {
+  font-size: 11px; color: #646A73; line-height: 15px;
+}
+
+/* ── Queue ── */
+.queue-list { display: flex; flex-direction: column; gap: 8px; }
+
+.queue-item-enter-active { transition: all 0.3s ease; }
+.queue-item-leave-active { transition: all 0.25s ease; }
+.queue-item-enter-from   { opacity: 0; transform: translateX(-12px); }
+.queue-item-leave-to     { opacity: 0; transform: translateX(12px); }
+
 .queue-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px 16px; border-left: 3px solid #C9CDD4;
 }
 
-.queue-info {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.queue-indicator {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: #F5F6F7;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  flex-shrink: 0;
 }
 
-.queue-position {
-  font-size: 12px;
-  color: #ff7d00;
+.queue-indicator__num {
+  font-size: 16px; font-weight: 700; color: #1F2329; line-height: 1;
 }
 
-.queue-estimate {
-  font-size: 12px;
-  color: #86909c;
+.queue-indicator__label {
+  font-size: 10px; color: #8F959E;
 }
 
-/* 历史记录 */
-.history-list {
-  background: #fff;
-  border-radius: 12px;
-  overflow: hidden;
-}
+.queue-info { flex: 1; }
 
-.history-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 16px;
-  border-bottom: 1px solid #f2f3f5;
-}
+.queue-name { font-size: 14px; font-weight: 500; color: #1F2329; }
+.queue-estimate { font-size: 12px; color: #8F959E; margin-top: 2px; }
 
-.history-item:last-child {
-  border-bottom: none;
+/* ── History table ── */
+.lark-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.lark-table th {
+  background: #F5F6F7; color: #8F959E; font-weight: 500;
+  padding: 10px 16px; text-align: left;
+  border-bottom: 1px solid #DEE0E3; font-size: 12px;
 }
-
-.history-left {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.lark-table td {
+  padding: 12px 16px; border-bottom: 1px solid #F0F1F2; color: #1F2329;
 }
+.lark-table tr:last-child td { border-bottom: none; }
+.lark-table tr:hover td { background: #F5F6F7; }
 
-.history-time {
-  font-size: 12px;
-  color: #86909c;
-}
+.history-row { animation: stagger-in 0.35s ease both; }
+.cell-muted  { color: #8F959E; }
 
-.history-software {
-  font-size: 14px;
-}
-
-.history-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.history-status {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 4px;
-}
-
-.history-status.status-2 {
-  background: #e8ffea;
-  color: #00b42a;
-}
-
-.history-status.status-3 {
-  background: #f2f3f5;
-  color: #86909c;
-}
-
-.history-duration {
-  font-size: 12px;
-  color: #86909c;
-}
-
-.loading,
-.empty {
-  display: flex;
-  justify-content: center;
-  padding: 40px;
+/* Blink dot */
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
 }
 </style>

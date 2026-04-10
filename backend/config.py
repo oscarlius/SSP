@@ -15,7 +15,12 @@ class Config:
 
     # JWT配置
     JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY') or 'jwt-secret-key-2026'
-    JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=24)
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(hours=8)  # 工作日8小时
+
+    # 飞书 OAuth 配置
+    FEISHU_APP_ID = os.environ.get('FEISHU_APP_ID', '')
+    FEISHU_APP_SECRET = os.environ.get('FEISHU_APP_SECRET', '')
+    FEISHU_REDIRECT_URI = os.environ.get('FEISHU_REDIRECT_URI', '')
 
     # 应用配置
     MAX_USE_MINUTES = 30  # 默认单次最大使用时长

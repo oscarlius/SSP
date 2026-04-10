@@ -1,71 +1,101 @@
 <template>
-  <div class="software-detail-page">
-    <a-page-header
-      :title="software.name"
-      :subtitle="software.description"
-      @back="goBack"
-    >
-      <template #extra>
-        <span class="software-icon-large">{{ software.icon }}</span>
-      </template>
-    </a-page-header>
-
-    <!-- 账号列表 -->
-    <div class="page-title">账号状态</div>
-
-    <div v-if="loading" class="loading">
-      <a-spin />
+  <div class="detail-page">
+    <!-- 返回 + 标题 -->
+    <div class="detail-header">
+      <a-button type="text" class="back-btn" @click="goBack">
+        <Left theme="outline" size="18" fill="#646A73" />
+        <span>返回</span>
+      </a-button>
     </div>
 
-    <div v-else class="account-list">
-      <div
-        v-for="account in accounts"
-        :key="account.id"
-        class="account-card card"
-      >
-        <div class="account-header">
-          <div class="account-phone">
-            <icon-phone theme="outline" size="18" />
-            <span>{{ account.phone }}</span>
-          </div>
-          <span :class="['status-tag', getStatusClass(account.status)]">
-            {{ account.status_text }}
-          </span>
+    <!-- 软件信息卡片 -->
+    <div class="software-info-card lark-card">
+      <div class="software-info__left">
+        <div class="software-info__icon">
+          <span>{{ software.icon || '📦' }}</span>
         </div>
-
-        <div v-if="account.status === 1" class="account-info">
-          <div class="info-item">
-            <span class="label">使用者：</span>
-            <span class="value">{{ account.current_user_name }}</span>
-          </div>
-          <div class="info-item">
-            <span class="label">剩余时间：</span>
-            <span class="value">{{ formatTime(account.remaining_seconds) }}</span>
+        <div class="software-info__meta">
+          <h1 class="software-info__name">{{ software.name }}</h1>
+          <p class="software-info__desc">{{ software.description }}</p>
+          <div class="software-info__tags">
+            <span class="lark-badge lark-badge--primary">
+              单次最长 {{ software.max_use_minutes || 30 }} 分钟
+            </span>
           </div>
         </div>
+      </div>
+    </div>
 
-        <div v-if="account.queue_count > 0" class="queue-info">
-          <icon-people theme="outline" size="16" />
-          <span>排队 {{ account.queue_count }} 人</span>
-        </div>
+    <!-- 账号列表 -->
+    <div class="accounts-section">
+      <h2 class="lark-section-title">
+        <Phone theme="outline" size="18" fill="#3370FF" />
+        账号状态
+      </h2>
 
-        <div class="account-actions">
-          <a-button
-            v-if="account.status === 0"
-            type="primary"
-            long
-            @click="showApplyModal(account)"
-          >
-            申请使用
-          </a-button>
-          <a-button
-            v-else
-            type="outline"
-            long
-            @click="showApplyModal(account)"
-          >
-            排队等待
-          </a-button>
+      <div v-if="loading" class="lark-empty">
+        <a-spin />
+      </div>
+
+      <div v-else class="accounts-grid">
+        <div
+          v-for="account in accounts"
+          :key="account.id"
+          class="account-card lark-card"
+          :class="{
+            'account-card--idle': account.status === 0,
+            'account-card--busy': account.status === 1
+          }"
+        >
+          <div class="account-card__header">
+            <div class="account-card__phone">
+              <Phone theme="outline" size="16" fill="#646A73" />
+              <span>{{ account.phone }}</span>
+            </div>
+            <span :class="['lark-badge', getStatusBadge(account.status)]">
+              {{ account.status_text }}
+            </span>
+          </div>
+
+          <div v-if="account.status === 1" class="account-card__usage">
+            <div class="usage-row">
+              <User theme="outline" size="14" fill="#8F959E" />
+              <span class="usage-label">使用者</span>
+              <span class="usage-value">{{ account.current_user_name }}</span>
+            </div>
+            <div class="usage-row">
+              <Time theme="outline" size="14" fill="#8F959E" />
+              <span class="usage-label">剩余</span>
+              <span class="usage-value usage-value--highlight">{{ formatTime(account.remaining_seconds) }}</span>
+            </div>
+          </div>
+
+          <div v-if="account.queue_count > 0" class="account-card__queue">
+            <Peoples theme="outline" size="14" fill="#8F959E" />
+            <span>排队 {{ account.queue_count }} 人</span>
+          </div>
+
+          <div class="account-card__action">
+            <a-button
+              v-if="account.status === 0"
+              type="primary"
+              long
+              size="small"
+              @click="showApplyModal(account)"
+            >
+              申请使用
+            </a-button>
+            <a-button
+              v-else
+              type="outline"
+              long
+              size="small"
+              @click="showApplyModal(account)"
+            >
+              <Peoples theme="outline" size="14" />
+              排队等待
+            </a-button>
+          </div>
         </div>
       </div>
     </div>
@@ -95,7 +125,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Message } from '@arco-design/web-vue'
-import { IconPhone, IconPeople } from '@icon-park/vue-next'
+import { Phone, Left, Peoples, User, Time } from '@icon-park/vue-next'
 import api from '@/api'
 
 const route = useRoute()
@@ -126,9 +156,9 @@ const fetchData = async () => {
   }
 }
 
-const getStatusClass = (status) => {
-  const classes = ['status-idle', 'status-in-use', 'status-queue']
-  return classes[status] || 'status-idle'
+const getStatusBadge = (status) => {
+  const map = ['lark-badge--success', 'lark-badge--warning', 'lark-badge--default']
+  return map[status] || 'lark-badge--default'
 }
 
 const formatTime = (seconds) => {
@@ -149,8 +179,7 @@ const submitApply = async () => {
     const res = await api.applySoftware({
       software_id: parseInt(route.params.id),
       account_id: applyForm.value.account_id,
-      reason: applyForm.value.reason,
-      user_id: 1
+      reason: applyForm.value.reason
     })
 
     if (res.code === 0) {
@@ -158,10 +187,8 @@ const submitApply = async () => {
       applyVisible.value = false
 
       if (res.data.status === 'allocated') {
-        // 直接分配成功，跳转到我的申请
         router.push('/my')
       } else {
-        // 加入排队，刷新数据
         fetchData()
       }
     } else {
@@ -178,7 +205,6 @@ const goBack = () => {
 
 onMounted(() => {
   fetchData()
-  // 每30秒刷新一次
   refreshTimer = setInterval(fetchData, 30000)
 })
 
@@ -190,75 +216,152 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.software-detail-page {
-  padding-bottom: 20px;
+.detail-page {
+  padding-bottom: 24px;
 }
 
-.software-icon-large {
-  font-size: 48px;
+.detail-header {
+  margin-bottom: 16px;
+}
+
+.back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #646A73;
+  font-size: 14px;
+  padding: 4px 8px;
+}
+
+.back-btn:hover {
+  color: #3370FF;
+}
+
+/* 软件信息卡片 */
+.software-info-card {
+  margin-bottom: 24px;
+  padding: 24px;
+}
+
+.software-info__left {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.software-info__icon {
+  width: 64px;
+  height: 64px;
+  background: #F5F6F7;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 36px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.software-info__name {
+  font-size: 20px;
+  font-weight: 700;
+  color: #1F2329;
+  margin-bottom: 6px;
+}
+
+.software-info__desc {
+  font-size: 14px;
+  color: #646A73;
+  line-height: 22px;
+  margin-bottom: 12px;
+}
+
+.software-info__tags {
+  display: flex;
+  gap: 8px;
+}
+
+/* 账号区 */
+.accounts-section {
+  margin-bottom: 24px;
+}
+
+.accounts-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
 }
 
 .account-card {
-  margin-bottom: 12px;
+  padding: 16px;
 }
 
-.account-header {
+.account-card--idle {
+  border-left: 3px solid #00B42A;
+}
+
+.account-card--busy {
+  border-left: 3px solid #FF7D00;
+}
+
+.account-card__header {
   display: flex;
   justify-content: space-between;
   align-items: center;
   margin-bottom: 12px;
 }
 
-.account-phone {
+.account-card__phone {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 16px;
-  font-weight: 500;
+  gap: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1F2329;
 }
 
-.account-info {
-  background: #f7f8fa;
-  border-radius: 8px;
-  padding: 12px;
-  margin-bottom: 12px;
-}
-
-.info-item {
+.account-card__usage {
+  background: #F5F6F7;
+  border-radius: 6px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
   display: flex;
-  justify-content: space-between;
-  margin-bottom: 8px;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.info-item:last-child {
-  margin-bottom: 0;
-}
-
-.info-item .label {
-  color: #86909c;
-}
-
-.info-item .value {
-  font-weight: 500;
-}
-
-.queue-info {
+.usage-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: #86909c;
+  gap: 6px;
   font-size: 13px;
+}
+
+.usage-label {
+  color: #8F959E;
+  min-width: 40px;
+}
+
+.usage-value {
+  color: #1F2329;
+  font-weight: 500;
+}
+
+.usage-value--highlight {
+  color: #FF7D00;
+}
+
+.account-card__queue {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #8F959E;
   margin-bottom: 12px;
 }
 
-.account-actions {
+.account-card__action {
   padding-top: 12px;
-  border-top: 1px solid #f2f3f5;
-}
-
-.loading {
-  display: flex;
-  justify-content: center;
-  padding: 40px;
+  border-top: 1px solid #F0F1F2;
 }
 </style>

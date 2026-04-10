@@ -2,6 +2,7 @@
 口令相关API
 """
 from flask import Blueprint, request, jsonify
+from flask_jwt_extended import jwt_required, get_jwt_identity
 from models import db, OtpCode, Account, Application
 from datetime import datetime
 import re
@@ -10,10 +11,11 @@ otp_bp = Blueprint('otp', __name__, url_prefix='/api/otp')
 
 
 @otp_bp.route('/current', methods=['GET'])
+@jwt_required()
 def get_current():
     """获取当前账号的最新口令"""
     account_id = request.args.get('account_id')
-    user_id = request.args.get('user_id', 1)
+    user_id = int(get_jwt_identity())
 
     if not account_id:
         return jsonify({'code': 1, 'message': '缺少account_id参数'})
@@ -51,6 +53,7 @@ def get_current():
 
 
 @otp_bp.route('/list/<int:account_id>', methods=['GET'])
+@jwt_required()
 def get_list(account_id):
     """获取账号的口令历史"""
     otps = OtpCode.query.filter_by(account_id=account_id).order_by(OtpCode.received_at.desc()).limit(10).all()
@@ -115,12 +118,13 @@ def receive():
 
 
 @otp_bp.route('/manual', methods=['POST'])
+@jwt_required()
 def manual_input():
     """手动输入验证码"""
     data = request.get_json()
     account_id = data.get('account_id')
     code = data.get('code')
-    user_id = data.get('user_id', 1)
+    user_id = int(get_jwt_identity())
 
     if not account_id or not code:
         return jsonify({'code': 1, 'message': '缺少必要参数'})
