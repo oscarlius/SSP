@@ -18,7 +18,7 @@ from models import db, User
 auth_bp = Blueprint('auth', __name__, url_prefix='/api/auth')
 
 # ── 飞书 API 常量 ────────────────────────────────────────────────
-FEISHU_AUTHORIZE_URL = "https://passport.feishu.cn/suite/passport/oauth/authorize"
+FEISHU_AUTHORIZE_URL = "https://open.feishu.cn/open-apis/authen/v1/index"
 FEISHU_TOKEN_URL = "https://open.feishu.cn/open-apis/authen/v1/oidc/access_token"
 FEISHU_USER_INFO_URL = "https://open.feishu.cn/open-apis/authen/v1/user_info"
 FEISHU_APP_TOKEN_URL = "https://open.feishu.cn/open-apis/auth/v3/app_access_token/internal"
@@ -123,9 +123,8 @@ def feishu_login():
 
     import urllib.parse
     params = urllib.parse.urlencode({
-        "client_id": app_id,
+        "app_id": app_id,
         "redirect_uri": redirect_uri,
-        "response_type": "code",
         "state": state,
     })
     auth_url = f"{FEISHU_AUTHORIZE_URL}?{params}"
