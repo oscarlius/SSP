@@ -1,4 +1,5 @@
-FROM python:3.11-slim
+# 国内/受限网络可用镜像前缀（与 docker.1ms.run 等 registry-mirrors 二选一即可）
+FROM docker.1ms.run/library/python:3.11-slim
 
 WORKDIR /app
 

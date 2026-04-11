@@ -1,5 +1,5 @@
 # 使用轻量级 nginx 镜像
-FROM nginx:alpine
+FROM docker.1ms.run/library/nginx:alpine
 
 # 复制构建好的静态文件到 nginx 目录
 COPY dist /usr/share/nginx/html

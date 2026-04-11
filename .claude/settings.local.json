@@ -3,7 +3,18 @@
     "allow": [
       "mcp__MiniMax__web_search",
       "WebFetch(domain:open.feishu.cn)",
-      "WebFetch(domain:iconpark.oceanengine.com)"
+      "WebFetch(domain:iconpark.oceanengine.com)",
+      "Bash(gh repo:*)",
+      "WebFetch(domain:github.com)",
+      "Bash(npm --version)",
+      "Bash(powershell -File install.ps1 --help)",
+      "Bash(powershell -ExecutionPolicy Bypass -File install.ps1 --help)",
+      "Bash(powershell -ExecutionPolicy Bypass -File install.ps1 --profile full --dry-run)",
+      "Bash(powershell -ExecutionPolicy Bypass -File install.ps1 --profile full)",
+      "Bash(tail:*)",
+      "Bash(npm i:*)",
+      "Bash(omc:*)",
+      "Bash(find ~/.claude/skills/omc-* -name \"CLAUDE.md\" -o -name \"*.md\")"
     ]
   }
 }
