@@ -78,7 +78,8 @@ const handleFeishuLogin = async () => {
       loading.value = false
     }
   } catch (err) {
-    Message.error('与服务器通信失败')
+    const msg = err.response?.data?.message
+    Message.error(msg || '与服务器通信失败')
     loading.value = false
   }
 }

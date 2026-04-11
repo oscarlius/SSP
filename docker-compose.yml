@@ -9,6 +9,10 @@ services:
       FLASK_ENV: production
       SECRET_KEY: ${SECRET_KEY:-please-change-me}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-please-change-jwt}
+      # 飞书 OAuth：Compose 不会自动注入 .env 到容器，须显式列出（值来自项目根目录 .env）
+      FEISHU_APP_ID: ${FEISHU_APP_ID:-}
+      FEISHU_APP_SECRET: ${FEISHU_APP_SECRET:-}
+      FEISHU_REDIRECT_URI: ${FEISHU_REDIRECT_URI:-}
     networks:
       - ssp-network
 

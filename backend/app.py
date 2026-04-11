@@ -2,6 +2,13 @@
 软件账号共享管理系统 - 主应用入口
 """
 import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# 加载项目根目录 .env（本地直接运行 backend 时也能读到 ../.env）
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+
 from flask import Flask
 from flask_cors import CORS
 from flask_jwt_extended import JWTManager

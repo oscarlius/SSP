@@ -24,11 +24,20 @@ FEISHU_USER_INFO_URL = "https://open.feishu.cn/open-apis/authen/v1/user_info"
 FEISHU_APP_TOKEN_URL = "https://open.feishu.cn/open-apis/auth/v3/app_access_token/internal"
 
 
+def _feishu_credentials():
+    app_id = (os.environ.get("FEISHU_APP_ID") or "").strip()
+    app_secret = (os.environ.get("FEISHU_APP_SECRET") or "").strip()
+    return app_id, app_secret
+
+
 def get_app_access_token():
     """获取飞书应用 access token（服务端调用用）"""
+    app_id, app_secret = _feishu_credentials()
+    if not app_id or not app_secret:
+        raise Exception("飞书未配置：请设置环境变量 FEISHU_APP_ID、FEISHU_APP_SECRET")
     resp = requests.post(FEISHU_APP_TOKEN_URL, json={
-        "app_id": os.environ.get("FEISHU_APP_ID"),
-        "app_secret": os.environ.get("FEISHU_APP_SECRET"),
+        "app_id": app_id,
+        "app_secret": app_secret,
     }, timeout=10)
     data = resp.json()
     if data.get("code") == 0:
@@ -117,8 +126,15 @@ def feishu_login():
     返回飞书授权跳转 URL。
     前端调用后直接 window.location.href 跳转。
     """
-    app_id = os.environ.get("FEISHU_APP_ID")
-    redirect_uri = os.environ.get("FEISHU_REDIRECT_URI")
+    app_id, _ = _feishu_credentials()
+    redirect_uri = (os.environ.get("FEISHU_REDIRECT_URI") or "").strip()
+    if not app_id or not redirect_uri:
+        current_app.logger.error("飞书 OAuth 缺少 FEISHU_APP_ID 或 FEISHU_REDIRECT_URI")
+        return jsonify({
+            "code": 1,
+            "message": "飞书登录未配置：请配置 FEISHU_APP_ID 与 FEISHU_REDIRECT_URI（Docker 部署时需在 compose 中传入）",
+        }), 503
+
     state = secrets.token_urlsafe(16)  # CSRF 防护
 
     import urllib.parse
@@ -128,6 +144,10 @@ def feishu_login():
         "state": state,
     })
     auth_url = f"{FEISHU_AUTHORIZE_URL}?{params}"
+
+    current_app.logger.info(f"Generated Feishu Auth URL: {auth_url}")
+    current_app.logger.info(f"Using App ID: {app_id}")
+    current_app.logger.info(f"Using Redirect URI: {redirect_uri}")
 
     return jsonify({
         "code": 0,
